@@ -32,8 +32,7 @@ The project demonstrates how AI can be integrated into a customer support interf
 Clone the repository:
 
 ```bash
-git clone YOUR_REPOSITORY_URL
-```
+git clone https://github.com/dking-hub/king-support-assistant.git```
 
 Install dependencies:
 
