@@ -1,8 +1,7 @@
 
-
 import { useState } from 'react'
 import { useAiChat, useAiConnect } from '@tensorpass/aiconnect-react'
-import { supportTools } from './supportTools'
+import { searchFaq, supportTools } from './supportTools'
 import './App.css'
 
 const SYSTEM = `
@@ -21,8 +20,14 @@ Never ask visitors to share passwords, PINs, OTPs or full payment card details.
 Use clear, natural and helpful language.
 `
 
+type GuestTurn = {
+  question: string
+  answer: string
+}
+
 function App() {
   const [question, setQuestion] = useState('')
+  const [guestTurns, setGuestTurns] = useState<GuestTurn[]>([])
 
   const { openPicker } = useAiConnect()
 
@@ -40,9 +45,23 @@ function App() {
   function sendMessage(text = question) {
     const userQuestion = text.trim()
 
-    if (!userQuestion || busy || !connected) return
+    if (!userQuestion || busy) return
 
-    void send(userQuestion)
+    if (connected) {
+      void send(userQuestion)
+    } else {
+      const matches = searchFaq(userQuestion)
+
+      const answer = matches.length > 0
+        ? matches[0].answer
+        : "I couldn't find a matching answer in our sample FAQs. Please contact the support team with a brief description of your issue. Never share your password, PIN, OTP or full payment card details."
+
+      setGuestTurns((previous) => [
+        ...previous,
+        { question: userQuestion, answer },
+      ])
+    }
+
     setQuestion('')
   }
 
@@ -63,88 +82,104 @@ function App() {
       </section>
 
       <section className="chat">
-        {!connected ? (
+        <div className="message bot">
+          Hello! 👋 I'm your KING Support assistant.
+          What can I help you with today?
+        </div>
+
+        {!connected && (
           <div className="connection">
-            <p>Connect your AI to start chatting with KING Support.</p>
+            <p>
+              You're using Guest Demo. You can ask questions
+              using our sample FAQs, or connect AI for
+              full AI-powered conversations.
+            </p>
             <button type="button" onClick={openPicker}>
               Connect AI
             </button>
           </div>
-        ) : (
-          <>
-            <div className="message bot">
-              Hello! 👋 I'm your KING Support assistant.
-              What can I help you with today?
-            </div>
-
-            {turns.map((turn, index) => (
-              <div key={index}>
-                <div className="message user">
-                  {turn.question}
-                </div>
-
-                <div className="message bot">
-                  {turn.answer || (busy ? 'Thinking...' : '')}
-                </div>
-              </div>
-            ))}
-
-            {error ? (
-              <p role="alert" className="note">
-                Something went wrong: {String(error)}
-              </p>
-            ) : null}
-
-            <div className="suggestions">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => sendMessage('I need help resetting my password')}
-              >
-                Account support
-              </button>
-
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => sendMessage('I have a payment issue')}
-              >
-                Payments and transactions
-              </button>
-
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => sendMessage('I have a technical issue')}
-              >
-                Technical issues
-              </button>
-            </div>
-
-            <form
-              className="chat-form"
-              onSubmit={(event) => {
-                event.preventDefault()
-                sendMessage()
-              }}
-            >
-              <input
-                type="text"
-                placeholder="Type your question here..."
-                value={question}
-                onChange={(event) => setQuestion(event.target.value)}
-                disabled={busy}
-              />
-
-              <button type="submit" disabled={busy || !question.trim()}>
-                {busy ? 'Thinking...' : 'Send'}
-              </button>
-            </form>
-          </>
         )}
 
+        {!connected && guestTurns.map((turn, index) => (
+          <div key={index}>
+            <div className="message user">
+              {turn.question}
+            </div>
+
+            <div className="message bot">
+              {turn.answer}
+            </div>
+          </div>
+        ))}
+
+        {connected && turns.map((turn, index) => (
+          <div key={index}>
+            <div className="message user">
+              {turn.question}
+            </div>
+
+            <div className="message bot">
+              {turn.answer || (busy ? 'Thinking...' : '')}
+            </div>
+          </div>
+        ))}
+
+        {connected && error ? (
+          <p role="alert" className="note">
+            Something went wrong: {String(error)}
+          </p>
+        ) : null}
+
+        <div className="suggestions">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => sendMessage('I need help resetting my password')}
+          >
+            Account support
+          </button>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => sendMessage('I have a payment issue')}
+          >
+            Payments and transactions
+          </button>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => sendMessage('I have a technical issue')}
+          >
+            Technical issues
+          </button>
+        </div>
+
+        <form
+          className="chat-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            sendMessage()
+          }}
+        >
+          <input
+            type="text"
+            placeholder="Type your question here..."
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+            disabled={busy}
+          />
+
+          <button type="submit" disabled={busy || !question.trim()}>
+            {busy ? 'Thinking...' : 'Send'}
+          </button>
+        </form>
+
         <p className="note">
-          KING Support Assistant • Powered by TensorPass AI Connect
+          {connected
+            ? 'KING Support Assistant • TensorPass AI connected'
+            : 'KING Support Assistant • Guest FAQ demo'}
         </p>
       </section>
     </main>

@@ -20,6 +20,25 @@ const FAQ = [
   },
 ]
 
+export function searchFaq(query: string) {
+  const words = query.toLowerCase().split(/\W+/).filter(
+    (word) => word.length > 2,
+  )
+
+  if (words.length === 0) return []
+
+  return FAQ
+    .map((item) => {
+      const content = `${item.question} ${item.answer}`.toLowerCase()
+      const score = words.filter((word) => content.includes(word)).length
+
+      return { ...item, score }
+    })
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+}
+
 const definitions: ToolDefinition[] = [
   {
     name: 'search_faq',
@@ -45,15 +64,6 @@ export const supportTools: ToolSource = {
       throw new Error(`Unknown tool: ${name}`)
     }
 
-    const query = String(args.query ?? '').toLowerCase()
-
-    const results = FAQ.filter((item) =>
-      `${item.question} ${item.answer}`
-        .toLowerCase()
-        .split(/\W+/)
-        .some((word) => word.length > 2 && query.includes(word)),
-    )
-
-    return JSON.stringify(results)
+    return JSON.stringify(searchFaq(String(args.query ?? '')))
   },
 }
